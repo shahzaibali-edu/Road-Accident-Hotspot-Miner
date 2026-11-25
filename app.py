@@ -181,8 +181,12 @@ with tab1:
         else:
             filtered["radius_m"] = np.clip(np.sqrt(filtered["total_crashes"]) * 32, 400, 3800)
             filtered["color_r"] = np.clip((filtered["high_sev_pct"] / 45.0) * 255, 110, 255).astype(int)
-            filtered["color_g"] = np.clip((1.0 - filtered["high_sev_pct"] / 55.0) * 210, 35, 210).astype(int)
+            filtered["color_g"] = np.clip(165 - (filtered["high_sev_pct"] / 45.0) * 135, 30, 165).astype(int)
             filtered["high_sev_round"] = filtered["high_sev_pct"].round(1)
+            st.caption(
+                "🟠 **Orange:** lower High-Severity share (mostly Severity 2) → "
+                "🔴 **Red:** 45%+ High-Severity (Severity 3–4) · **Circle size:** total crashes"
+            )
 
             view_lat = float(filtered["centroid_lat"].mean())
             view_lng = float(filtered["centroid_lng"].mean())
@@ -195,7 +199,7 @@ with tab1:
                 get_radius="radius_m",
                 radius_min_pixels=4,
                 radius_max_pixels=35,
-                get_fill_color="[color_r, color_g, 50, 210]",
+                get_fill_color="[255, color_g, 20, 210]",
                 pickable=True,
                 auto_highlight=True,
             )
@@ -382,10 +386,13 @@ with tab2:
         X_input = build_model_input(pipeline, raw_features)
         probs = pipeline.predict_proba(X_input)[0]
         classes = list(pipeline.classes_)
-        pred_idx = int(np.argmax(probs * multipliers))
+
+        adj_scores = probs * multipliers
+        adj_probs = adj_scores / adj_scores.sum()
+        pred_idx = int(np.argmax(adj_probs))
         pred_class = int(classes[pred_idx])
 
-        high_sev_prob = sum(
+        raw_high_sev_prob = sum(
             p for c, p in zip(classes, probs) if int(c) in (3, 4)
         ) * 100.0
 
@@ -396,15 +403,15 @@ with tab2:
                 st.warning(f"**Predicted Class:** {SEVERITY_LABELS[pred_class]}")
             else:
                 st.success(f"**Predicted Class:** {SEVERITY_LABELS[pred_class]}")
-            st.metric("Combined High-Severity (3–4) Probability", f"{high_sev_prob:.1f}%")
+            st.metric("Raw High-Severity (3–4) Probability", f"{raw_high_sev_prob:.1f}%")
             st.caption(
-                "Probabilities come directly from the 31-feature LightGBM pipeline "
-                "(Stratified Macro-F1: 0.4662); class label uses validation-tuned thresholds."
+                "Bars show normalized threshold-adjusted scores (tallest bar = predicted class) "
+                "from the 31-feature LightGBM pipeline (Stratified Macro-F1: 0.4662)."
             )
         with res_r:
             prob_df = pd.DataFrame({
                 "Severity": [f"Severity {int(c)}" for c in classes],
-                "Probability (%)": np.round(probs * 100.0, 2),
+                "Adjusted Score (%)": np.round(adj_probs * 100.0, 2),
             }).set_index("Severity")
             st.bar_chart(prob_df, use_container_width=True)
 
