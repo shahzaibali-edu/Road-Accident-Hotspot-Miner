@@ -60,16 +60,31 @@ interactive Streamlit dashboard.
 
 ## Key results
 
-- **1,343 DBSCAN hotspot clusters** found in CA & FL; the largest cluster
-  contains **1,092 crashes**, of which **16.85%** were high severity.
+- **1,343 DBSCAN hotspot clusters** (eps = 0.25 km, min_samples = 250,
+  haversine): **972 in CA** (mean radius 0.50 km, covering 52.03% of CA
+  crashes) and **371 in FL** (mean radius 0.36 km, 65.17% of FL crashes).
+  The largest cluster contains **1,092 crashes**, 16.85% of them high
+  severity. Looser settings (eps = 0.50–1.00 km) chain whole freeway
+  corridors into mega-clusters covering 37–44% of CA crashes, which is why
+  the tight setting was chosen. MiniBatch K-Means at matched k gives much
+  larger, less focused zones (mean radius 2.26 km in CA, 2.87 km in FL)
+  and cannot label background crashes as noise.
 - Top association rule: **Junction + Summer → high severity**, lift
   **1.655** on train and **1.572** on held-out test (stable across the
   temporal split). Rules were mined on the stratified training split
   (n = 397,440; high-severity base rate 19.55%).
-- Best severity model: **LightGBM, macro-F1 = 0.4662** on the stratified
-  test split, using pre-crash features only.
-- <!-- TODO(team): add DBSCAN eps/min_samples, K-Means comparison number,
-       and Random Forest macro-F1 from the notebook before submission. -->
+- Severity classification (macro-F1, pre-crash features only):
+
+  | Model | Stratified test | 5-fold CV (train) |
+  |---|---|---|
+  | Dummy (prior) | 0.2216 | — |
+  | Decision Tree (depth 5, balanced) | 0.2230 | 0.1928 ± 0.0163 |
+  | Random Forest (100 trees, balanced) | 0.3289 | 0.3678 ± 0.0011 |
+  | **LightGBM (sqrt-balanced)** | **0.4662** | **0.4585 ± 0.0050** |
+
+- **Leakage audit:** adding post-crash `Distance(mi)` inflates LightGBM
+  macro-F1 from 0.4662 to 0.5308 (+0.0646). It is excluded from the
+  primary model and from the app.
 
 ## Web app
 
@@ -127,11 +142,13 @@ Notebook-only dependencies (pre-installed on Colab except mlxtend):
 
 | Member | Lead role | Mining technique implemented | Main contributions |
 |---|---|---|---|
-| Shahzaib Ali | <!-- confirm --> | Severity classification | Sampling, EDA, baselines, Random Forest/LightGBM, CV + leakage ablation, Streamlit app |
-| Mubashara Anees | <!-- confirm --> | Association rules | Data cleaning/leakage fixes, Apriori rules, drift filter, min-support sensitivity, temporal validation |
-| Abdul Ahad Khan | <!-- confirm --> | Spatial clustering | DBSCAN haversine sweep, K-Means comparison, app refactor (paths, caching, UI) |
+| Mubashara Anees | Data lead | Association rules | Data acquisition, cleaning and leakage fixes, Apriori/FP-Growth rules, drift filter, min-support sensitivity, temporal validation |
+| Shahzaib Ali | Mining lead | Severity classification | Sampling, EDA, baselines, Random Forest/LightGBM, cross-validation, leakage ablation |
+| Abdul Ahad Khan | Product lead | Spatial clustering | DBSCAN haversine sweep, K-Means comparison, Streamlit app and deployment |
 
-<!-- TODO(team): confirm lead roles (Data / Mining / Product) per member. -->
+The three mining techniques were divided one per member, as required:
+association rules (Mubashara), classification (Shahzaib), and spatial
+clustering (Ahad).
 
 ## Limitations
 
