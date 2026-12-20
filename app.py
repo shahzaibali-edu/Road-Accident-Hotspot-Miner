@@ -33,9 +33,9 @@ st.markdown(
       .hero {
         background: linear-gradient(120deg, #0b2545 0%, #13315c 55%, #8d0801 130%);
         border-radius: 16px;
-        padding: 28px 34px 24px 34px;
+        padding: 18px 28px 16px 28px;
         color: #ffffff;
-        margin-bottom: 18px;
+        margin-bottom: 14px;
         box-shadow: 0 8px 24px rgba(11, 37, 69, 0.25);
       }
       .hero .eyebrow {
@@ -48,7 +48,7 @@ st.markdown(
       }
       .hero h1 {
         margin: 0;
-        font-size: 2.1rem;
+        font-size: 1.65rem;
         line-height: 1.15;
         color: #ffffff;
       }
@@ -89,6 +89,15 @@ st.markdown(
         border-radius: 12px;
         padding: 12px 16px;
       }
+      [data-testid="stMetricLabel"],
+      [data-testid="stMetricLabel"] p {
+        color: #44566b !important;
+        font-weight: 650;
+      }
+      [data-testid="stMetricValue"] {
+        color: #0b2545 !important;
+        font-weight: 800;
+      }
       .stTabs [data-baseweb="tab-list"] {
         gap: 8px;
         border-bottom: 2px solid #d9e4f0;
@@ -105,7 +114,7 @@ st.markdown(
         background: #13315c;
         color: #ffffff;
       }
-      h2, h3 { color: #0b2545; }
+      h2, h3 { color: inherit; }
       [data-testid="stDataFrame"] {
         border: 1px solid #d9e4f0;
         border-radius: 12px;
@@ -267,16 +276,6 @@ st.markdown(
       Spatial hotspots, association rules, and a leakage-safe severity
       predictor mined from 7.7M US accident records (2016–2023).</p>
     </div>
-    <div class="kpi-row">
-      <div class="kpi"><div class="value">1,343</div>
-        <div class="label">DBSCAN hotspots in CA &amp; FL<br/>(eps = 0.25 km, min_samples = 250)</div></div>
-      <div class="kpi"><div class="value">500,000</div>
-        <div class="label">Stratified sample mined<br/>(severity distribution preserved)</div></div>
-      <div class="kpi"><div class="value">0.4662</div>
-        <div class="label">LightGBM macro-F1 (test)<br/>pre-crash features only</div></div>
-      <div class="kpi"><div class="value">1.66×</div>
-        <div class="label">Top rule lift: Junction + Summer<br/>→ high severity</div></div>
-    </div>
     """,
     unsafe_allow_html=True,
 )
@@ -333,14 +332,6 @@ with tab1:
         if selected_state != "All (CA & FL)":
             filtered = filtered[filtered["State"] == selected_state]
 
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Matching Hotspots", f"{len(filtered):,}")
-        m2.metric("Total Crashes Covered", f"{int(filtered['total_crashes'].sum()):,}")
-        m3.metric(
-            "Avg High-Severity Share",
-            f"{filtered['high_sev_pct'].mean():.1f}%" if len(filtered) else "0.0%",
-        )
-
         if len(filtered) == 0:
             st.warning("No hotspots match those filter thresholds. Lower the sliders to see clusters.")
         else:
@@ -386,6 +377,14 @@ with tab1:
                     tooltip=tooltip,
                 ),
                 use_container_width=True,
+            )
+
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Matching Hotspots", f"{len(filtered):,}")
+            m2.metric("Total Crashes Covered", f"{int(filtered['total_crashes'].sum()):,}")
+            m3.metric(
+                "Avg High-Severity Share",
+                f"{filtered['high_sev_pct'].mean():.1f}%" if len(filtered) else "0.0%",
             )
 
             st.markdown("#### Top 15 Hotspots by Crash Volume")
