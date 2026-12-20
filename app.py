@@ -9,6 +9,138 @@ st.set_page_config(
     page_title="P13 Road-Accident Hotspot Miner",
     page_icon="🚦",
     layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
+# ---------------------------------------------------------------------
+# Theme: professional dashboard styling (no logic changes)
+# ---------------------------------------------------------------------
+st.markdown(
+    """
+    <style>
+      #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] {
+        visibility: hidden;
+      }
+      [data-testid="stHeader"] { background: transparent; }
+      .block-container {
+        padding-top: 1.2rem;
+        padding-bottom: 2.5rem;
+        max-width: 1400px;
+      }
+      html, body, [class*="css"] {
+        font-family: "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+      }
+      .hero {
+        background: linear-gradient(120deg, #0b2545 0%, #13315c 55%, #8d0801 130%);
+        border-radius: 16px;
+        padding: 28px 34px 24px 34px;
+        color: #ffffff;
+        margin-bottom: 18px;
+        box-shadow: 0 8px 24px rgba(11, 37, 69, 0.25);
+      }
+      .hero .eyebrow {
+        font-size: 0.78rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: #f4d35e;
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+      .hero h1 {
+        margin: 0;
+        font-size: 2.1rem;
+        line-height: 1.15;
+        color: #ffffff;
+      }
+      .hero p {
+        margin: 10px 0 0 0;
+        font-size: 1.0rem;
+        color: #dbe7f5;
+        max-width: 900px;
+      }
+      .kpi-row {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin: 4px 0 20px 0;
+      }
+      .kpi {
+        flex: 1 1 180px;
+        background: #f4f7fb;
+        border: 1px solid #d9e4f0;
+        border-top: 4px solid #13315c;
+        border-radius: 12px;
+        padding: 14px 18px;
+      }
+      .kpi .value {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #0b2545;
+        line-height: 1.1;
+      }
+      .kpi .label {
+        font-size: 0.82rem;
+        color: #44566b;
+        margin-top: 4px;
+      }
+      [data-testid="stMetric"] {
+        background: #f4f7fb;
+        border: 1px solid #d9e4f0;
+        border-radius: 12px;
+        padding: 12px 16px;
+      }
+      .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        border-bottom: 2px solid #d9e4f0;
+      }
+      .stTabs [data-baseweb="tab"] {
+        font-size: 1.02rem;
+        font-weight: 650;
+        padding: 10px 18px;
+        border-radius: 10px 10px 0 0;
+        background: #eef3f9;
+        color: #13315c;
+      }
+      .stTabs [aria-selected="true"] {
+        background: #13315c;
+        color: #ffffff;
+      }
+      h2, h3 { color: #0b2545; }
+      [data-testid="stDataFrame"] {
+        border: 1px solid #d9e4f0;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .result-card {
+        border-radius: 14px;
+        padding: 20px 22px;
+        color: #ffffff;
+        margin-bottom: 14px;
+      }
+      .result-card .small {
+        font-size: 0.8rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        opacity: 0.85;
+        font-weight: 700;
+      }
+      .result-card .big {
+        font-size: 1.45rem;
+        font-weight: 800;
+        line-height: 1.25;
+        margin-top: 4px;
+      }
+      .footer-note {
+        margin-top: 34px;
+        padding-top: 14px;
+        border-top: 1px solid #d9e4f0;
+        font-size: 0.85rem;
+        color: #5a6b7f;
+        line-height: 1.55;
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 # ---------------------------------------------------------------------
@@ -63,6 +195,13 @@ SEVERITY_LABELS = {
     4: "Severity 4 — Severe / Extended Closure",
 }
 
+SEVERITY_COLORS = {
+    1: "#2a9d8f",
+    2: "#e9c46a",
+    3: "#f4845f",
+    4: "#c1121f",
+}
+
 
 def derive_season(month: int) -> str:
     if month in (12, 1, 2):
@@ -75,23 +214,25 @@ def derive_season(month: int) -> str:
 
 
 def derive_time_of_day(hour: int) -> str:
+    # Values must match the categories the model was trained on.
     if 6 <= hour <= 9:
-        return "Morning Rush (6-9)"
+        return "Morning_Rush (6-9)"
     if 10 <= hour <= 15:
         return "Midday (10-15)"
     if 16 <= hour <= 19:
-        return "Evening Rush (16-19)"
+        return "Evening_Rush (16-19)"
     if 20 <= hour <= 23:
         return "Late_Evening (20-23)"
-    return "Overnight (0-5)"
+    return "Night (0-5)"
 
 
 def derive_visibility_bin(vis: float) -> str:
+    # Values must match the categories the model was trained on.
     if vis < 2.0:
         return "Low (<2 mi)"
     if vis <= 7.0:
         return "Moderate (2-7 mi)"
-    return "High (>7 mi)"
+    return "Clear (7+ mi)"
 
 
 def build_model_input(pipeline, raw_values: dict) -> pd.DataFrame:
@@ -116,10 +257,28 @@ def build_model_input(pipeline, raw_values: dict) -> pd.DataFrame:
 # ---------------------------------------------------------------------
 # Header & Tabs
 # ---------------------------------------------------------------------
-st.title("🚦 Road-Accident Hotspot Miner (DS-311 Project 13)")
-st.caption(
-    "DBSCAN Spatial Blackspots (CA & FL) · Pre-Crash Severity Predictor (LightGBM) · "
-    "Temporally Validated Apriori Risk Rules"
+st.markdown(
+    """
+    <div class="hero">
+      <div class="eyebrow">DS-311 Data Mining · Project 13 · NUST</div>
+      <h1>Road-Accident Hotspot Miner</h1>
+      <p>Where do serious accidents cluster, which conditions are associated
+      with severity, and can severity be predicted before the crash?
+      Spatial hotspots, association rules, and a leakage-safe severity
+      predictor mined from 7.7M US accident records (2016–2023).</p>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi"><div class="value">1,343</div>
+        <div class="label">DBSCAN hotspots in CA &amp; FL<br/>(eps = 0.25 km, min_samples = 250)</div></div>
+      <div class="kpi"><div class="value">500,000</div>
+        <div class="label">Stratified sample mined<br/>(severity distribution preserved)</div></div>
+      <div class="kpi"><div class="value">0.4662</div>
+        <div class="label">LightGBM macro-F1 (test)<br/>pre-crash features only</div></div>
+      <div class="kpi"><div class="value">1.66×</div>
+        <div class="label">Top rule lift: Junction + Summer<br/>→ high severity</div></div>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
 
 tab1, tab2, tab3 = st.tabs([
@@ -133,11 +292,17 @@ tab1, tab2, tab3 = st.tabs([
 # TAB 1: DBSCAN HOTSPOT MAP
 # =====================================================================
 with tab1:
+    st.markdown("### Spatial Blackspot Clusters — California & Florida")
+    st.caption(
+        "Density-based clustering (DBSCAN, haversine distance, eps = 0.25 km, "
+        "min_samples = 250). Each circle is one hotspot cluster; hover for detail. "
+        "972 clusters in CA and 371 in FL, covering 52% and 65% of state crashes."
+    )
     df_hotspots = load_hotspots()
     if df_hotspots is None:
         st.error(
-            f"Missing `{HOTSPOTS_PATH}`. Make sure `hotspots_ca_fl_dbscan.parquet` "
-            "is inside the `Data/` folder."
+            "Hotspot data could not be loaded. Please make sure "
+            "`hotspots_ca_fl_dbscan.parquet` is inside the `Data/` folder."
         )
     else:
         col_f1, col_f2, col_f3 = st.columns([1.2, 1.5, 1.5])
@@ -223,7 +388,7 @@ with tab1:
                 use_container_width=True,
             )
 
-            st.subheader("Top 15 Hotspots by Crash Volume")
+            st.markdown("#### Top 15 Hotspots by Crash Volume")
             top15 = (
                 filtered.sort_values("total_crashes", ascending=False)
                 .head(15)
@@ -258,30 +423,34 @@ with tab1:
                     "2022–23": st.column_config.NumberColumn(format="%d"),
                 },
             )
+
 # =====================================================================
 # TAB 2: LIVE PRE-CRASH SEVERITY PREDICTOR
 # =====================================================================
 with tab2:
+    st.markdown("### Pre-Crash Severity Predictor — LightGBM")
     bundle = load_model_bundle()
     if bundle is None:
         st.error(
-            f"Missing `{MODEL_PATH}`. Make sure `lgbm_severity_bundle.joblib` "
-            "is inside the `Models/` folder."
+            "Severity model could not be loaded. Please make sure "
+            "`lgbm_severity_bundle.joblib` is inside the `Models/` folder."
         )
     else:
         pipeline = bundle["pipeline"]
         multipliers = np.asarray(bundle["multipliers"], dtype=float)
 
-        st.markdown(
+        st.caption(
             "Predicts **traffic-impact severity (1–4)** using only pre-crash context "
-            "(location, time, weather, and road class — zero post-crash `Distance(mi)` leakage)."
+            "(location, time, weather, and road class). Post-crash `Distance(mi)` is "
+            "deliberately excluded — including it inflates macro-F1 by +0.0646 through "
+            "target leakage (see leakage audit in the notebook)."
         )
 
         col_loc, col_wx, col_road = st.columns([1.15, 1.15, 0.95])
 
         # --- Column 1: Location & Time ---
         with col_loc:
-            st.subheader("Location & Time")
+            st.markdown("#### 📍 Location & Time")
             preset_name = st.selectbox("Location Preset", list(PRESETS.keys()))
             if PRESETS[preset_name] is not None:
                 state, lat, lng = PRESETS[preset_name]
@@ -301,12 +470,13 @@ with tab2:
             season = derive_season(month)
             time_of_day = derive_time_of_day(hour)
             st.caption(
-                f"Auto-derived → **{sunrise_sunset}** · **{time_of_day}** · **{season}**"
+                f"Auto-derived → **{sunrise_sunset}** · "
+                f"**{time_of_day.replace('_', ' ')}** · **{season}**"
             )
 
         # --- Column 2: Weather ---
         with col_wx:
-            st.subheader("Weather Conditions")
+            st.markdown("#### 🌦️ Weather Conditions")
             weather_cat = st.selectbox(
                 "Weather Category",
                 ["Clear", "Cloudy", "Rain", "Fog/Haze", "Snow/Ice"],
@@ -333,7 +503,7 @@ with tab2:
 
         # --- Column 3: Roadway Features ---
         with col_road:
-            st.subheader("Roadway Context")
+            st.markdown("#### 🛣️ Roadway Context")
             st.caption(
                 "Leave unchecked for an **open Interstate/freeway** (higher Severity 3 impact). "
                 "Check **Traffic Signal** or **Crossing** for urban surface streets (typically Severity 2)."
@@ -399,31 +569,76 @@ with tab2:
         st.markdown("### Prediction Result")
         res_l, res_r = st.columns([1.1, 1.9])
         with res_l:
-            if pred_class >= 3:
-                st.warning(f"**Predicted Class:** {SEVERITY_LABELS[pred_class]}")
-            else:
-                st.success(f"**Predicted Class:** {SEVERITY_LABELS[pred_class]}")
+            st.markdown(
+                f"""
+                <div class="result-card"
+                     style="background: linear-gradient(120deg,
+                            {SEVERITY_COLORS[pred_class]}, #0b2545 160%);">
+                  <div class="small">Predicted severity</div>
+                  <div class="big">{SEVERITY_LABELS[pred_class]}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
             st.metric("Raw High-Severity (3–4) Probability", f"{raw_high_sev_prob:.1f}%")
             st.caption(
                 "Bars show normalized threshold-adjusted scores (tallest bar = predicted class) "
-                "from the 31-feature LightGBM pipeline (Stratified Macro-F1: 0.4662)."
+                "from the 31-feature LightGBM pipeline (stratified macro-F1: 0.4662; "
+                "5-fold CV: 0.4585 ± 0.0050)."
             )
         with res_r:
-            prob_df = pd.DataFrame({
-                "Severity": [f"Severity {int(c)}" for c in classes],
-                "Adjusted Score (%)": np.round(adj_probs * 100.0, 2),
-            }).set_index("Severity")
-            st.bar_chart(prob_df, use_container_width=True)
+            chart_values = [
+                {
+                    "Severity": f"Severity {int(c)}",
+                    "Score": round(float(p) * 100.0, 2),
+                    "Color": SEVERITY_COLORS[int(c)],
+                }
+                for c, p in zip(classes, adj_probs)
+            ]
+            st.vega_lite_chart(
+                {
+                    "data": {"values": chart_values},
+                    "mark": {"type": "bar", "cornerRadiusEnd": 6, "size": 52},
+                    "encoding": {
+                        "x": {
+                            "field": "Severity",
+                            "type": "nominal",
+                            "sort": ["Severity 1", "Severity 2", "Severity 3", "Severity 4"],
+                            "axis": {"title": None, "labelAngle": 0},
+                        },
+                        "y": {
+                            "field": "Score",
+                            "type": "quantitative",
+                            "scale": {"domain": [0, 100]},
+                            "axis": {"title": "Adjusted score (%)"},
+                        },
+                        "color": {"field": "Color", "type": "nominal", "scale": None, "legend": None},
+                        "tooltip": [
+                            {"field": "Severity", "type": "nominal"},
+                            {"field": "Score", "type": "quantitative", "title": "Adjusted score (%)"},
+                        ],
+                    },
+                    "height": 320,
+                },
+                use_container_width=True,
+            )
 
 
 # =====================================================================
 # TAB 3: TEMPORALLY VALIDATED APRIORI RULES
 # =====================================================================
 with tab3:
-    st.subheader("Top High-Severity Association Rules (`Severity 3–4`)")
+    st.markdown("### Top High-Severity Association Rules — Severity 3–4")
     st.caption(
-        "Mined strictly on the Stratified Training split (n = 397,440; base rate 19.55%) "
-        "and cross-checked on the held-out Test split and Temporal 2022–23 split."
+        "Mined strictly on the stratified training split (n = 397,440; high-severity "
+        "base rate 19.55%) and cross-checked on the held-out test split and the "
+        "temporal 2022–23 split."
+    )
+    st.info(
+        "**How to read lift:** lift = 1.66 means crashes under these conditions are "
+        "**1.66× as likely** to be high severity (3–4) as the average crash. "
+        "Lift above 1 = elevated risk; the temporal columns show whether each rule "
+        "held up in 2022–23 or drifted."
     )
 
     rules_df = pd.DataFrame([
@@ -468,4 +683,45 @@ with tab3:
             "Temporal Status": "Drifted (Source Shift) ⚠️",
         },
     ])
-    st.dataframe(rules_df, use_container_width=True, hide_index=True)
+    st.dataframe(
+        rules_df,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "Train Lift": st.column_config.NumberColumn(format="%.3f"),
+            "Test Lift": st.column_config.NumberColumn(format="%.3f"),
+            "Pre-2022 Lift": st.column_config.NumberColumn(format="%.3f"),
+            "2022–23 Lift": st.column_config.NumberColumn(format="%.3f"),
+        },
+    )
+
+    st.markdown("#### What this means")
+    st.markdown(
+        "- **Junctions are the recurring risk factor** — they appear in three of the "
+        "five strongest rules.\n"
+        "- **Summer conditions amplify severity**, especially combined with rain or "
+        "moderate visibility; both rules strengthened in 2022–23.\n"
+        "- **Weekend + Junction drifted** to lift ≈ 1.0 in 2022–23, consistent with a "
+        "reporting-source shift rather than a real change in road risk — which is "
+        "exactly why temporal validation matters."
+    )
+
+# ---------------------------------------------------------------------
+# Footer
+# ---------------------------------------------------------------------
+st.markdown(
+    """
+    <div class="footer-note">
+      <b>Data:</b> US Accidents (2016–2023), Moosavi et al. via Kaggle,
+      CC BY-NC-SA 4.0 · 500,000-row stratified sample (random_state = 42).<br/>
+      <b>Methods:</b> DBSCAN (haversine) vs. MiniBatch K-Means · Apriori/FP-Growth
+      association rules with temporal validation · LightGBM severity classification
+      with leakage-safe pipelines and 5-fold CV.<br/>
+      <b>Team:</b> Mubashara Anees (Data lead) · Shahzaib Ali (Mining lead) ·
+      Abdul Ahad Khan (Product lead) — DS-311 Data Mining, BS-AI 2024F, NUST.<br/>
+      Severity is traffic-impact severity (1 = minimal delay, 4 = severe closure).
+      Predictions are risk indicators, not safety guarantees.
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
